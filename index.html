@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14121a">
+<title>Mırıldan → Nota</title>
+<style>
+  :root {
+    --bg: #14121a; --panel: #1e1b27; --panel2: #272334; --line: #363047;
+    --text: #f1edf8; --muted: #a69fb8; --accent: #ff7a59; --accent2: #7ad7c3;
+    --rec: #ff4d6d; --note: #ffb35c; --sel: #7ad7c3;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px 14px calc(40px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 22px; margin: 4px 0 2px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .recwrap { display: flex; align-items: center; gap: 16px; }
+  #recBtn { width: 84px; height: 84px; border-radius: 50%; border: 0; flex: none;
+    background: var(--rec); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 0 0 0 rgba(255,77,109,.5); transition: transform .1s; }
+  #recBtn:active { transform: scale(.96); }
+  #recBtn.on { animation: pulse 1.2s infinite; border-radius: 22px; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,77,109,.55);} 100% { box-shadow: 0 0 0 22px rgba(255,77,109,0);} }
+  #live { flex: 1; min-width: 0; }
+  #liveNote { font-size: 34px; font-weight: 800; min-height: 44px; }
+  #liveInfo { color: var(--muted); font-size: 14px; }
+  #meter { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; margin-top: 8px; }
+  #meterFill { height: 100%; width: 0; background: var(--accent2); transition: width .05s; }
+  .tips { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row + .row { margin-top: 10px; }
+  button.b { background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 12px; padding: 10px 14px; font-size: 15px; cursor: pointer; }
+  button.b:disabled { opacity: .4; }
+  button.b.primary { background: var(--accent); border-color: var(--accent); color: #1b0f0a; font-weight: 700; }
+  button.b.small { padding: 7px 11px; font-size: 14px; }
+  select, input[type=range] { accent-color: var(--accent); }
+  select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px; font-size: 15px; max-width: 100%; }
+  label.ctl { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); flex: 1; min-width: 140px; }
+  label.ctl b { color: var(--text); font-weight: 600; }
+  label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); }
+  #rollWrap { overflow-x: auto; overflow-y: hidden; border-radius: 12px; background: #110f16; border: 1px solid var(--line);
+    -webkit-overflow-scrolling: touch; }
+  canvas { display: block; }
+  #noteStrip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 14px; cursor: pointer; }
+  .chip.sel { background: var(--sel); color: #0c1f1b; border-color: var(--sel); }
+  .chip.play { background: var(--note); color: #2a1700; border-color: var(--note); }
+  #edit { display: none; }
+  #edit.show { display: flex; }
+  .status { font-size: 13px; color: var(--muted); min-height: 18px; }
+  .hidden { display: none !important; }
+  .empty { color: var(--muted); text-align: center; padding: 26px 8px; font-size: 15px; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 18px; }
+  a { color: var(--accent2); }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎵 Mırıldan → Nota</h1>
+  <p class="sub">Bir melodiyi mırıldan, notalarını bulayım, istediğin enstrümanla çalayım.</p>
+
+  <section class="card">
+    <div class="recwrap">
+      <button id="recBtn" aria-label="Kayıt">KAYIT</button>
+      <div id="live">
+        <div id="liveNote">—</div>
+        <div id="liveInfo">Kayda basıp melodiyi mırıldan, bitince tekrar bas.</div>
+        <div id="meter"><div id="meterFill"></div></div>
+      </div>
+    </div>
+    <div class="tips">İpucu: Kapalı ağızla “mmm” yerine <b>“na-na-na”</b> ya da <b>“da-da-da”</b> diye söylersen notalar daha iyi ayrılır. Sessiz bir ortam ve telefona 20-30 cm mesafe idealdir.</div>
+  </section>
+
+  <section class="card" id="resultCard">
+    <div class="row" style="justify-content:space-between">
+      <div><b>Bulunan notalar</b> <span id="keyInfo" class="status"></span></div>
+      <div class="row">
+        <button class="b small" id="zoomOut" aria-label="Uzaklaştır">−</button>
+        <button class="b small" id="zoomIn" aria-label="Yakınlaştır">+</button>
+      </div>
+    </div>
+    <div style="height:10px"></div>
+    <div id="emptyMsg" class="empty">Henüz kayıt yok. Yukarıdan bir melodi kaydet.</div>
+    <div id="rollWrap" class="hidden"><canvas id="roll"></canvas></div>
+    <div id="noteStrip"></div>
+    <div class="row" id="edit" style="margin-top:10px">
+      <span class="status" id="selInfo"></span>
+      <button class="b small" id="noteDown">▼ Kalınlaştır</button>
+      <button class="b small" id="noteUp">▲ İnceleştir</button>
+      <button class="b small" id="noteDel">🗑 Sil</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label class="chk"><input type="checkbox" id="snapKey" checked> Gama oturt (falso düzelt)</label>
+      <label class="chk"><input type="checkbox" id="showCurve" checked> Sesimin eğrisini göster</label>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <label class="ctl">Enstrüman
+        <select id="inst"></select>
+      </label>
+    </div>
+    <div class="row">
+      <label class="ctl">Hız: <b id="speedVal">1.0×</b>
+        <input type="range" id="speed" min="0.5" max="2" step="0.05" value="1">
+      </label>
+      <label class="ctl">Ton kaydır: <b id="transVal">0</b>
+        <input type="range" id="trans" min="-12" max="12" step="1" value="0">
+      </label>
+    </div>
+    <div class="row">
+      <button class="b primary" id="playBtn" disabled>▶ Enstrümanla çal</button>
+      <button class="b" id="playOrig" disabled>🎤 Kendi sesim</button>
+      <button class="b" id="playBoth" disabled>🎤+🎹 Birlikte</button>
+      <button class="b" id="stopBtn" disabled>■ Durdur</button>
+    </div>
+    <div class="row">
+      <button class="b small" id="dlMidi" disabled>⬇ MIDI indir</button>
+      <span class="status" id="status"></span>
+    </div>
+  </section>
+
+  <footer>Her şey tarayıcında çalışır, ses kaydın hiçbir yere gönderilmez. Enstrüman sesleri: <a href="https://github.com/gleitz/midi-js-soundfonts" target="_blank" rel="noopener">midi-js-soundfonts</a>.</footer>
+</main>
+
+<script src="vendor/soundfont-player.min.js"></script>
+<script src="analyze.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
